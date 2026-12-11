@@ -1,0 +1,63 @@
+services:
+    stremio:
+        image: local/local-linux:${STREMIO_REF_TAG:-1.3.1}
+        build:
+            context: .
+            dockerfile: Dockerfile
+            network: host
+            entitlements:
+                - network.host
+            args:
+                STREMIO_REF_TAG: ${STREMIO_REF_TAG:-v1.3.1}
+                ENABLE_INTEL_VAAPI: "1"
+
+        user: "${STREMIO_UID:?Set STREMIO_UID in .env}:${STREMIO_GID:?Set STREMIO_GID in .env}"
+
+        env_file:
+            - ./.env.runtime
+
+        x-require-one: >-
+            ${DISPLAY:-${WAYLAND_DISPLAY:? define DISPLAY or WAYLAND_DISPLAY in .env.runtime.
+            at least one needs to be set.}}
+
+        x-require-gdk: >-
+            ${GDK_BACKEND:? set GDK_BACKEND in .env.runtime. valid values are 'wayland' or 'x11'}
+
+        x-require-gsk: >-
+            ${GSK_RENDERER:? set GSK_RENDERER in .env.runtime. valid values are 'opengl' or 'vulkan'}
+
+        environment:
+            HOME: /home/stremio
+            XDG_DATA_HOME: /home/stremio/.local/share
+            XDG_CONFIG_HOME: /home/stremio/.config
+            XDG_CACHE_HOME: /home/stremio/.cache
+            XDG_STATE_HOME: /home/stremio/.local/state
+            XDG_RUNTIME_DIR: /tmp/xdg-runtime
+            SERVER_PATH: /opt/stremio/server.js
+
+        volumes:
+            - type: bind
+              source: ${STREMIO_DATA_DIR:-./data/stremio}
+              target: /home/stremio
+              bind:
+                  create_host_path: false
+
+        networks:
+            - tor
+
+        read_only: true
+        tmpfs:
+            - /tmp:rw,nosuid,nodev,size=256m,mode=1777
+        shm_size: 512m
+        init: true
+        pids_limit: 512
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        restart: "no"
+
+networks:
+    tor:
+        external: true
+        name: docker-tor

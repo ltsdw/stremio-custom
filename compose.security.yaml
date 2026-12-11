@@ -1,0 +1,5 @@
+services:
+    stremio:
+        security_opt:
+            - seccomp=./docker/security/seccomp-stremio.json
+            - systempaths=unconfined

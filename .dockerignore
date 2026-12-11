@@ -1,0 +1,11 @@
+# Local-only configuration and generated/persistent state must not enter the build context.
+.env
+.git
+.gitignore
+data/
+**/data/**
+**/.cache/**
+target/
+*.tar
+*.tar.gz
+*.zip

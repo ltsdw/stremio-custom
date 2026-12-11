@@ -1,0 +1,9 @@
+services:
+    stremio:
+        build:
+            args:
+                ENABLE_INTEL_VAAPI: "1"
+        devices:
+            - "${DEFAULT_RENDER_NODE:-/dev/dri/renderD128}:/dev/dri/renderD128"
+        environment:
+            LIBVA_DRIVER_NAME: iHD
