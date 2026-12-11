@@ -1,5 +1,0 @@
-services:
-    stremio:
-        security_opt:
-            - seccomp=unconfined
-            - systempaths=unconfined
