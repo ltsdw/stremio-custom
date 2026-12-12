@@ -20,6 +20,10 @@ cp .env.example .env
 cp .env.runtime.example .env.runtime
 ```
 
+```sh
+cp .env.comet.example .env.comet
+```
+
 Edit `.env` and set `STREMIO_GID` to a dedicated primary GID.
 
 Choose/create a dedicated primary group and ensure the selected UID/GID are unused or intentionally assigned to the Stremio service identity.
@@ -34,6 +38,7 @@ Confirm the shared sockets exist and their directory/socket permissions grant ac
 docker compose --progress=plain \
     --env-file .env \
     --env-file .env.runtime \
+    --env-file .env.comet \
     -f compose.yaml \
     -f compose.intel.yaml \
     -f compose.security.yaml \
@@ -46,6 +51,7 @@ docker compose --progress=plain \
 docker compose \
     --env-file .env \
     --env-file .env.runtime \
+    --env-file .env.comet \
     -f compose.yaml \
     -f compose.intel.yaml \
     -f compose.security.yaml \
