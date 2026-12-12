@@ -1,6 +1,24 @@
 services:
+    ###############################
+    ###### STREMIO SERVICE ########
+    ###############################
     stremio:
         image: local/local-linux:${STREMIO_REF_TAG:-1.3.1}
+        init: true
+        restart: "no"
+        read_only: true
+        shm_size: 512m
+        pids_limit: 512
+
+        cap_drop:
+            - ALL
+
+        security_opt:
+            - no-new-privileges:true
+
+        tmpfs:
+            - /tmp:rw,nosuid,nodev,size=256m,mode=1777
+
         build:
             context: .
             dockerfile: Dockerfile
@@ -43,21 +61,113 @@ services:
                   create_host_path: false
 
         networks:
-            - tor
+            tor:
+                gw_priority: 1
+                use_service_name_alias: false
+            stremio-comet: {}
 
-        read_only: true
-        tmpfs:
-            - /tmp:rw,nosuid,nodev,size=256m,mode=1777
-        shm_size: 512m
+    ##################################
+    ###### POSTGRESQL SERVICE ########
+    ##################################
+    postgres:
+        image: postgres:18-alpine
+        restart: "no"
+
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER:-comet}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.comet}
+            POSTGRES_DB: ${POSTGRES_DB:-comet}
+
+        volumes:
+            - postgres_data:/var/lib/postgresql/
+
+        healthcheck:
+            test:
+                - CMD-SHELL
+                - 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"'
+            interval: 5s
+            timeout: 5s
+            retries: 5
+
+        networks:
+            - comet-db
+
+    #############################
+    ###### COMET SERVICE ########
+    #############################
+    comet:
+        image: g0ldyy/comet:latest
+        restart: "no"
         init: true
-        pids_limit: 512
+        read_only: true
+
         cap_drop:
             - ALL
+
         security_opt:
             - no-new-privileges:true
-        restart: "no"
+
+        tmpfs:
+            - /tmp:size=64m,mode=1777
+
+        volumes:
+            - comet_data:/app/data
+
+        environment:
+            FASTAPI_HOST: "0.0.0.0"
+            FASTAPI_PORT: "8000"
+            FASTAPI_WORKERS: "1"
+            DATABASE_TYPE: "postgresql"
+
+            DATABASE_URL: "${POSTGRES_USER:-comet}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.comet}@postgres:5432/${POSTGRES_DB:-comet}"
+
+            ADMIN_DASHBORD_PASSWORD: "${COMET_ADMIN_PASSWORD:?COMET_ADMIN_PASSWORD must be set in .env.comet}"
+
+            ANIME_MAPPING_ENABLED: "True"
+            DOWNLOAD_TORRENT_FILES: "False"
+            SCRAPE_TORRENTIO: "both"
+            SCRAPE_BITMAGNET: "both"
+            SCRAPE_ZILEAN: "both"
+            SCRAPE_NYAA: "both"
+            SCRAPE_TORBOX: "both"
+            SCRAPE_DMM: "both"
+            SCRAPE_SEADEX: "both"
+            SCRAPE_ANIMETOSHO: "both"
+            SCRAPE_MEDIAFUSION: "both"
+
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+        networks:
+            tor:
+                gw_priority: 1
+                use_service_name_alias: false
+            stremio-comet: {}
+            comet-db:
+                use_service_name_alias: false
 
 networks:
     tor:
         external: true
         name: docker-tor
+
+    stremio-comet:
+        name: stremio-comet
+        driver: bridge
+        internal: true
+        driver_opts:
+            com.docker.network.bridge.name: "br-stremiocomet"
+            com.docker.network.bridge.enable_icc: "true"
+
+    comet-db:
+        name: comet-db
+        driver: bridge
+        internal: true
+        driver_opts:
+            com.docker.network.bridge.enable_icc: "true"
+            com.docker.network.bridge.name: "br-cometdb"
+
+volumes:
+    comet_data:
+    postgres_data:

@@ -1,4 +1,4 @@
-# host-side: the stremio container must be attached to docker-tor only.
+# host-side: the stremio container must be attached to docker-tor, stremio-comet only.
 
 CONTAINER_ID="$("${COMPOSE[@]}" ps -q stremio)"
 
@@ -13,7 +13,9 @@ ACTUAL_NETWORKS="$(
         sort
 )"
 
-EXPECTED_NETWORKS="docker-tor"
+EXPECTED_NETWORKS="$(
+    printf '%s\n' docker-tor stremio-comet | sort
+)"
 
 if [[ "$ACTUAL_NETWORKS" != "$EXPECTED_NETWORKS" ]]; then
     echo "expected:" >&2
