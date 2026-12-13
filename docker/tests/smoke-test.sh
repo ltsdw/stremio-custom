@@ -63,15 +63,30 @@ if [[ $# -gt 1 ]]; then
 fi
 
 # docker compose configuration
+ENV_FILES=(
+    "$ROOT_DIR/.env"
+    "$ROOT_DIR/.env.runtime"
+    "$ROOT_DIR/.env.comet"
+)
+
+COMPOSE_FILES=(
+    "$ROOT_DIR/compose.yaml"
+    "$ROOT_DIR/compose.intel.yaml"
+    "$ROOT_DIR/compose.security.yaml"
+)
 
 COMPOSE=(
     docker compose
-    --env-file .env
-    --env-file .env.runtime
-    -f compose.yaml
-    -f compose.intel.yaml
-    -f compose.security.yaml
+    --project-directory "$ROOT_DIR"
 )
+
+for file in "${ENV_FILES[@]}"; do
+    COMPOSE+=(--env-file "$file")
+done
+
+for file in "${COMPOSE_FILES[@]}"; do
+    COMPOSE+=(-f "$file")
+done
 
 . "$LIB_DIR/common.sh"
 

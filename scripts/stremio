@@ -1,0 +1,236 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+
+cd "$ROOT_DIR"
+
+# prevent ambient shell variables from overriding project env files
+unset \
+    POSTGRES_USER \
+    POSTGRES_PASSWORD \
+    POSTGRES_DB \
+    DATABASE_URL \
+    ADMIN_DASHBOARD_PASSWORD \
+    COMET_ADMIN_PASSWORD \
+    CONFIGURE_PAGE_PASSWORD \
+    PUBLIC_API_TOKEN \
+    COMPOSE_FILE \
+    COMPOSE_PROJECT_NAME \
+    COMPOSE_PROFILES
+
+# compose configuration
+ENV_FILES=(
+    "$ROOT_DIR/.env"
+    "$ROOT_DIR/.env.runtime"
+    "$ROOT_DIR/.env.comet"
+)
+
+COMPOSE_FILES=(
+    "$ROOT_DIR/compose.yaml"
+    "$ROOT_DIR/compose.intel.yaml"
+    "$ROOT_DIR/compose.security.yaml"
+)
+
+COMPOSE=(
+    docker compose
+    --project-directory "$ROOT_DIR"
+)
+
+for file in "${ENV_FILES[@]}"; do
+    COMPOSE+=(--env-file "$file")
+done
+
+for file in "${COMPOSE_FILES[@]}"; do
+    COMPOSE+=(-f "$file")
+done
+
+compose() {
+    "${COMPOSE[@]}" "$@"
+}
+
+die() {
+    printf '[error] %s\n' "$*" >&2
+    exit 1
+}
+
+pass() {
+    printf '[pass] %s\n' "$*"
+}
+
+check_prerequisites() {
+    command -v python3 >/dev/null ||
+        die "python3 is required"
+
+    for file in "${ENV_FILES[@]}" "${COMPOSE_FILES[@]}"; do
+        [[ -r "$file" ]] ||
+            die "required project file is missing or unreadable: $file"
+    done
+
+    [[ -f "$ROOT_DIR/docker/security/seccomp-stremio.json" ]] ||
+        die "custom seccomp profile not found"
+
+    docker compose version >/dev/null ||
+        die "docker compose is unavailable"
+}
+
+cmd_launch() {
+    echo "starting Stremio session..."
+    echo "close stremio to stop the entire application stack"
+    echo
+
+    compose up \
+        --abort-on-container-exit \
+        --exit-code-from stremio
+}
+
+cmd_stop() {
+    compose stop
+}
+
+cmd_down() {
+    echo "removing project containers and networks"
+    echo "named volumes will be preserved"
+
+    compose down
+}
+
+cmd_build() {
+    compose build stremio
+}
+
+cmd_pull() {
+    echo "pulling external service images..."
+    compose pull comet postgres
+}
+
+cmd_ps() {
+    compose ps -a
+}
+
+cmd_logs() {
+    compose logs --follow --tail=100 "$@"
+}
+
+cmd_config() {
+    python3 -m json.tool \
+        "$ROOT_DIR/docker/security/seccomp-stremio.json" >/dev/null
+
+    compose config --quiet
+
+    pass "seccomp json"
+    pass "docker compose configuration"
+}
+
+cmd_test() {
+    bash "$ROOT_DIR/docker/tests/smoke-test.sh"
+}
+
+cmd_test_tor() {
+    bash "$ROOT_DIR/docker/tests/smoke-test.sh" --tor
+}
+
+cmd_test_tor_blocked() {
+    bash "$ROOT_DIR/docker/tests/smoke-test.sh" --tor-blocked
+}
+
+cmd_exec() {
+    [[ $# -ge 2 ]] ||
+        die "usage: stremio exec <service> <command> [arguments...]"
+
+    local service="$1"
+    shift
+
+    compose exec "$service" "$@"
+}
+
+usage() {
+    cat <<'EOF'
+stremio container manager
+
+usage:
+    ./scripts/stremio <command> [arguments...]
+
+lifecycle:
+    launch              start the complete application session
+    stop                stop all project containers
+    down                remove containers and project networks
+                        named volumes are preserved
+
+images:
+    build               build the local Stremio image
+    pull                pull external comet and postgresql images
+
+diagnostics:
+    ps                  show container status
+    logs [service...]   follow container logs
+    config              validate compose and seccomp configuration
+    test                run standard smoke tests
+    test-tor            test external tor connectivity
+    test-tor-blocked    test fail-closed behavior
+
+advanced:
+    exec <service> <command> [arguments...]
+                        execute a command inside a running container
+
+examples:
+    ./scripts/stremio launch
+    ./scripts/stremio build
+    ./scripts/stremio logs comet
+    ./scripts/stremio exec postgres psql -U comet -d comet
+EOF
+}
+
+# dispatch
+check_prerequisites
+
+command="${1:-help}"
+shift || true
+
+case "$command" in
+    launch)
+        cmd_launch "$@"
+        ;;
+    stop)
+        cmd_stop "$@"
+        ;;
+    down)
+        cmd_down "$@"
+        ;;
+    build)
+        cmd_build "$@"
+        ;;
+    pull)
+        cmd_pull "$@"
+        ;;
+    ps)
+        cmd_ps "$@"
+        ;;
+    logs)
+        cmd_logs "$@"
+        ;;
+    config)
+        cmd_config "$@"
+        ;;
+    test)
+        cmd_test "$@"
+        ;;
+    test-tor)
+        cmd_test_tor "$@"
+        ;;
+    test-tor-blocked)
+        cmd_test_tor_blocked "$@"
+        ;;
+    exec)
+        cmd_exec "$@"
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        usage >&2
+        die "Unknown command: $command"
+        ;;
+esac
