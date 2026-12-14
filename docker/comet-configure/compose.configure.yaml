@@ -1,0 +1,7 @@
+services:
+    comet:
+        ports:
+            - target: 8000
+              published: "18000"
+              host_ip: 127.0.0.1
+              protocol: tcp

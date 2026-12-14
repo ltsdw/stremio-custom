@@ -76,6 +76,26 @@ check_prerequisites() {
         die "docker compose is unavailable"
 }
 
+COMET_CONFIGURE_MODE_ACTIVE=0
+
+cleanup_comet_configure_mode() {
+    if [[ "$COMET_CONFIGURE_MODE_ACTIVE" != "1" ]]; then
+        return
+    fi
+
+    COMET_CONFIGURE_MODE_ACTIVE=0
+
+    echo
+    echo "removing temporary comet host port..."
+
+    if ! compose up -d --force-recreate comet; then
+        echo "[warning] could not remove the temporary port mapping" >&2
+        echo "[warning] run the normal compose configuration to restore comet" >&2
+    else
+        pass "temporary comet port removed"
+    fi
+}
+
 cmd_launch() {
     echo "starting Stremio session..."
     echo "close stremio to stop the entire application stack"
@@ -122,6 +142,62 @@ cmd_config() {
 
     pass "seccomp json"
     pass "docker compose configuration"
+}
+
+cmd_comet_configure() {
+    [[ -t 0 ]] ||
+        die "the configure command requires an interactive terminal"
+
+    COMPOSE_CONFIGURE_FILE="$ROOT_DIR/docker/comet-configure/compose.configure.yaml"
+
+    [[ -r "$COMPOSE_CONFIGURE_FILE" ]] ||
+        die "required project file is missing or unreadable: $COMPOSE_CONFIGURE_FILE"
+
+    local stremio_id
+    stremio_id="$(compose ps -q stremio)"
+
+    if [[ -n "$stremio_id" ]]; then
+        local state
+        state="$(docker inspect --format '{{.State.Status}}' "$stremio_id")"
+
+        [[ "$state" != "running" ]] ||
+            die "stop the stremio session before entering configure mode" \
+            "configure mode temporarily changes the comet container's port bindings and recreates it"
+    fi
+
+    # ensure the temporary port is removed on normal exit or interruption.
+    COMET_CONFIGURE_MODE_ACTIVE=1
+
+    trap 'cleanup_comet_configure_mode' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    echo "starting comet configuration mode..."
+    echo
+
+    COMPOSE+=(-f "$COMPOSE_CONFIGURE_FILE")
+
+    "${COMPOSE[@]}" up -d --wait postgres comet ||
+        die "could not start comet configuration services"
+
+    local configure_url="http://127.0.0.1:18000/configure"
+
+    echo
+    echo "comet configuration page:"
+    printf '    %s\n' "$configure_url"
+    echo
+    echo "1. configure your add-on."
+    echo "2. use 'copy link' to copy the generated manifest url"
+    echo "3. paste that url into stremio when the application is running"
+    echo
+    echo "the temporary host port will be removed when this command exits"
+    echo
+
+    if command -v xdg-open >/dev/null 2>&1; then
+        xdg-open "$configure_url" >/dev/null 2>&1 &
+    fi
+
+    read -r -p "press enter when configuration is complete..." _
 }
 
 cmd_test() {
@@ -174,6 +250,9 @@ diagnostics:
 advanced:
     exec <service> <command> [arguments...]
                         execute a command inside a running container
+
+configuration:
+    comet-configure     temporarily expose comet configuration page
 
 examples:
     ./scripts/stremio launch
@@ -228,6 +307,9 @@ case "$command" in
         ;;
     help|-h|--help)
         usage
+        ;;
+    comet-configure)
+        cmd_comet_configure "$@"
         ;;
     *)
         usage >&2

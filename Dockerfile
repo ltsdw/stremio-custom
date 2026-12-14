@@ -126,6 +126,8 @@ RUN apt-get update \
         libvulkan1 \
         libwebkitgtk-6.0-4 \
         zlib1g \
+        socat \
+        fonts-noto-color-emoji \
     && if [ "${ENABLE_INTEL_VAAPI}" = "1" ]; then \
          apt-get install -y --no-install-recommends intel-media-va-driver; \
        fi \

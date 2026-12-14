@@ -122,18 +122,9 @@ services:
             DATABASE_URL: "${POSTGRES_USER:-comet}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.comet}@postgres:5432/${POSTGRES_DB:-comet}"
 
             ADMIN_DASHBORD_PASSWORD: "${COMET_ADMIN_PASSWORD:?COMET_ADMIN_PASSWORD must be set in .env.comet}"
+            CONFIGURE_PAGE_PASSWORD: "${COMET_CONFIGURE_PAGE_PASSWORD:?CONFIGURE_PAGE_PASSWORD must be set in .env.comet}"
 
-            ANIME_MAPPING_ENABLED: "True"
             DOWNLOAD_TORRENT_FILES: "False"
-            SCRAPE_TORRENTIO: "both"
-            SCRAPE_BITMAGNET: "both"
-            SCRAPE_ZILEAN: "both"
-            SCRAPE_NYAA: "both"
-            SCRAPE_TORBOX: "both"
-            SCRAPE_DMM: "both"
-            SCRAPE_SEADEX: "both"
-            SCRAPE_ANIMETOSHO: "both"
-            SCRAPE_MEDIAFUSION: "both"
 
         depends_on:
             postgres:
@@ -147,6 +138,9 @@ services:
             comet-db:
                 use_service_name_alias: false
 
+########################
+###### NETWORKS ########
+########################
 networks:
     tor:
         external: true
@@ -168,6 +162,9 @@ networks:
             com.docker.network.bridge.enable_icc: "true"
             com.docker.network.bridge.name: "br-cometdb"
 
+########################
+###### VOLUMES #########
+########################
 volumes:
     comet_data:
     postgres_data:

@@ -37,6 +37,10 @@ chmod 0700 "${XDG_RUNTIME_DIR}"
 . /usr/local/lib/stremio/nss-wrapper.sh
 setup_nss_wrapper
 
+socat \
+    TCP4-LISTEN:18000,bind=127.0.0.1,reuseaddr,fork \
+    TCP4:comet:8000 &
+
 # give the app a private session bus. deliberately do not mount the host's
 # /run/user/<uid>/bus, so the container cannot talk to the host user session
 exec dbus-run-session -- /usr/bin/stremio "$@"
