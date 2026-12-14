@@ -60,6 +60,13 @@ services:
               bind:
                   create_host_path: false
 
+            - type: bind
+              source: ${MPV_CONFIG_DIR:-./config_mpv/mpv}
+              target: /etc/stremio/mpv
+              read_only: true
+              bind:
+                  create_host_path: false
+
         networks:
             tor:
                 gw_priority: 1

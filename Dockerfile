@@ -133,8 +133,17 @@ RUN apt-get update \
        fi \
     && rm -rf /var/lib/apt/lists/*
 
-RUN mkdir -p /opt/stremio /usr/share/doc/stremio /usr/local/lib/stremio \
-    && chmod 755 /opt/stremio /usr/share/doc/stremio /usr/local/lib/stremio
+RUN mkdir -p \
+        /opt/stremio \
+        /usr/share/doc/stremio \
+        /usr/local/lib/stremio \
+        /etc/stremio/mpv \
+    && chmod 755 \
+        /opt/stremio \
+        /usr/share/doc/stremio \
+        /usr/local/lib/stremio \
+        /etc/stremio \
+        /etc/stremio/mpv
 
 COPY --from=build_stage --chmod=0755 /opt/node/bin/node /usr/local/bin/node
 COPY --from=build_stage --chmod=0755 /src/target/release/stremio-linux-shell /usr/bin/stremio

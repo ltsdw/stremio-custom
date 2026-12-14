@@ -33,6 +33,19 @@ fi
 mkdir -p "${HOME}" "${XDG_DATA_HOME}" "${XDG_CONFIG_HOME}" "${XDG_CACHE_HOME}" "${XDG_STATE_HOME}" "${XDG_RUNTIME_DIR}"
 chmod 0700 "${XDG_RUNTIME_DIR}"
 
+MPV_CONFIG_SOURCE="/etc/stremio/mpv/mpv.conf"
+MPV_CONFIG_TARGET="${HOME}/.config/mpv/mpv.conf"
+
+mkdir -p "${HOME}/.config/mpv"
+
+if [ -e "${MPV_CONFIG_TARGET}" ] && [ ! -L "${MPV_CONFIG_TARGET}" ]; then
+    echo "container-entrypoint: existing mpv.conf found" >&2
+    echo "move or back up the existing file before enabling the external config mount" >&2
+    exit 1
+fi
+
+ln -sfn "${MPV_CONFIG_SOURCE}" "${MPV_CONFIG_TARGET}"
+
 # dynamic user/group database through nss_wrapper
 . /usr/local/lib/stremio/nss-wrapper.sh
 setup_nss_wrapper
