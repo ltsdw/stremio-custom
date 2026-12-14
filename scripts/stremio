@@ -175,10 +175,14 @@ cmd_comet_configure() {
     echo "starting comet configuration mode..."
     echo
 
-    COMPOSE+=(-f "$COMPOSE_CONFIGURE_FILE")
+    local -a configure_compose=(
+        "${COMPOSE[@]}"
+        -f "$COMPOSE_CONFIGURE_FILE"
+    )
 
-    "${COMPOSE[@]}" up -d --wait postgres comet ||
+    "${configure_compose[@]}" up -d --wait postgres comet ||
         die "could not start comet configuration services"
+
 
     local configure_url="http://127.0.0.1:18000/configure"
 
